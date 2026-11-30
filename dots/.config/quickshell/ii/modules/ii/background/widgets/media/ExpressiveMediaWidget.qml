@@ -350,7 +350,7 @@ AbstractBackgroundWidget {
                                 active: root.player?.canSeek ?? false
                                 sourceComponent: StyledSlider {
                                     configuration: StyledSlider.Configuration.Wavy
-                                    animateWave: (root.player?.isPlaying ?? false) && root.visible && (!root.hasActiveWindows || GlobalStates.mediaControlsOpen)
+                                    animateWave: (root.player?.isPlaying ?? false) && root.visible && (root.live || GlobalStates.mediaControlsOpen) // fork: live = not covered by a window
                                     highlightColor: root.colProgressHighlight
                                     trackColor: root.colProgressTrack
                                     handleColor: root.colProgressHighlight
@@ -376,7 +376,7 @@ AbstractBackgroundWidget {
                                 active: !!root.player && !sliderLoader.active
                                 sourceComponent: StyledProgressBar {
                                     wavy: root.player?.isPlaying
-                                    animateWave: (root.player?.isPlaying ?? false) && root.visible && (!root.hasActiveWindows || GlobalStates.mediaControlsOpen)
+                                    animateWave: (root.player?.isPlaying ?? false) && root.visible && (root.live || GlobalStates.mediaControlsOpen) // fork: live = not covered by a window
                                     highlightColor: root.colProgressHighlight
                                     trackColor: root.colProgressTrack
                                     value: MprisController.trackProgressOf(root.player)

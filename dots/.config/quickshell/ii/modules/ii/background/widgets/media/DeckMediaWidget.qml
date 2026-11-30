@@ -54,7 +54,8 @@ AbstractBackgroundWidget {
         id: media
         dynamicColors: root.options?.dynamicAlbumColors ?? false
         active: root.visible && root.opacity > 0
-        ignoreWindows: root.isPreview
+        // Fork: `live` already says whether a window covers this widget (WidgetDelegate).
+        ignoreWindows: root.isPreview || root.live
     }
 
     Item {

@@ -634,7 +634,7 @@ AbstractBackgroundWidget {
                             active: root.player?.canSeek ?? false
                             sourceComponent: StyledSlider {
                                 configuration: StyledSlider.Configuration.Wavy
-                                animateWave: root.playing && root.live && (!root.hasActiveWindows || GlobalStates.mediaControlsOpen)
+                                animateWave: root.playing && root.live // fork: live = not covered by a window
                                 highlightColor: root.accentColor
                                 trackColor: Qt.rgba(1, 1, 1, 0.2)
                                 handleColor: root.accentColor
@@ -660,7 +660,7 @@ AbstractBackgroundWidget {
                             active: !!root.player && !sliderLoader.active
                             sourceComponent: StyledProgressBar {
                                 wavy: root.player ? root.playing : false
-                                animateWave: root.playing && root.live && (!root.hasActiveWindows || GlobalStates.mediaControlsOpen)
+                                animateWave: root.playing && root.live // fork: live = not covered by a window
                                 highlightColor: root.accentColor
                                 trackColor: Qt.rgba(1, 1, 1, 0.2)
                                 value: root.shownProgress

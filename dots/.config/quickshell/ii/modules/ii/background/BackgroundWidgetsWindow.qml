@@ -212,6 +212,25 @@ PanelWindow {
     readonly property bool widgetsPaused: hasWindowsInActiveWorkspace && !GlobalStates.screenLocked
         && !GlobalStates.lockAnimationActive && !GlobalStates.editMode && !GlobalStates.overviewOpen
 
+    // Fork: `widgetsPaused` only says some window is open. On a wide screen a widget
+    // next to that window is still in plain sight, so each widget pauses only while one
+    // of these rects (monitor-local, logical px) covers it whole. See WidgetDelegate.
+    readonly property var coveringWindowRects: {
+        if (!widgetsPaused)
+            return [];
+        const everything = [{ "x": -1e6, "y": -1e6, "width": 2e6, "height": 2e6 }];
+        const monName = monitor?.name ?? "";
+        const mon = HyprlandData.monitors.find(m => m.name === monName);
+        if (!mon || activeWorkspace == undefined || HyprlandData.specialWindowsShown(monName))
+            return everything;
+        let activeId = activeWorkspace.id;
+        if (activeId > 1000000)
+            activeId = 2147483647 - activeId;
+        return HyprlandData.windowList
+            .filter(w => HyprlandData.sameWorkspace(w.workspace?.id, activeId) && w.at && w.size)
+            .map(w => ({ "x": w.at[0] - mon.x, "y": w.at[1] - mon.y, "width": w.size[0], "height": w.size[1] }));
+    }
+
     // Paused-render watchdog. A widget that keeps animating while paused (one that does
     // not gate on `live`, or a shared component inside it that animates on its own) shows
     // up as frames this layer keeps swapping with nothing new to show. Counted only while
@@ -1090,6 +1109,7 @@ PanelWindow {
                     wallpaperSafetyTriggered: bgWidgetsWindow.wallpaperSafetyTriggered
                     lockAnimationActive: lockAnim.lockAnimationActive
                     widgetsPaused: bgWidgetsWindow.widgetsPaused
+                    coveringWindowRects: bgWidgetsWindow.coveringWindowRects
                 }
             }
         }

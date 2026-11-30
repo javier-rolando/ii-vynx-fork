@@ -50,6 +50,21 @@ Item {
     required property bool lockAnimationActive
     // The desktop is covered: widgets hold their continuous updates (AbstractBackgroundWidget.live).
     property bool widgetsPaused: false
+    // Fork: windows on the active workspace (BackgroundWidgetsWindow.coveringWindowRects).
+    // The widget pauses only while one of them covers it whole, so a widget beside the
+    // window on a wide screen keeps updating.
+    property var coveringWindowRects: []
+    readonly property bool coveredByWindow: {
+        const it = widgetLoader.item;
+        const rects = delegateRoot.coveringWindowRects;
+        if (!it || !rects || rects.length === 0)
+            return false;
+        // Re-evaluate when the widget moves or resizes, not only when windows do.
+        void it.x; void it.y; void it.width; void it.height; void delegateRoot.wallpaperScale;
+        const r = it.mapToItem(null, 0, 0, it.width, it.height);
+        return rects.some(w => w.x <= r.x && w.y <= r.y
+            && w.x + w.width >= r.x + r.width && w.y + w.height >= r.y + r.height);
+    }
     required property var widgetSizes
     required property int widgetSizesVersion
     required property int staggerDelay
@@ -2260,7 +2275,7 @@ Item {
         Binding {
             target: widgetLoader.item
             property: "paused"
-            value: delegateRoot.widgetsPaused
+            value: delegateRoot.widgetsPaused && delegateRoot.coveredByWindow
             when: widgetLoader.status == Loader.Ready && widgetLoader.takesPause
         }
 
