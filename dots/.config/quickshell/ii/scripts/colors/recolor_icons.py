@@ -1103,8 +1103,20 @@ def recolor_widget_photos(palette):
     try:
         dest_dir = os.path.join(TARGET_THEME_PATH, "widget-photos")
         os.makedirs(dest_dir, exist_ok=True)
+        # The fork's luminance gradient (shared with the sports badges), not the icon
+        # pipeline's plate/glyph tone mapping: that pushes a bare logo to light tones,
+        # which wash out on the widget's light card.
+        from recolor_remote_image import build_gradient_lut, get_colors as get_scheme_colors
+        scheme = get_scheme_colors()
+        if not scheme:
+            return
+        r_lut, g_lut, b_lut = build_gradient_lut(scheme)
         with Image.open(src_file) as img:
-            recolor_raster_image(img, analyze_image(img), palette).save(os.path.join(dest_dir, "photo_1x1.png"), "PNG")
+            img = img.convert("RGBA")
+            gray = img.convert("L")
+            out = Image.merge("RGB", (gray.point(r_lut), gray.point(g_lut), gray.point(b_lut)))
+            out.putalpha(img.split()[3])
+            out.save(os.path.join(dest_dir, "photo_1x1.png"), "PNG")
     except Exception as e:
         print(f"  Failed to recolor photo widget image: {e}")
 
