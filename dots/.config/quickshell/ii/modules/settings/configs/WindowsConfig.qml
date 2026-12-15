@@ -472,28 +472,28 @@ Item {
 
             KeyboardShortcutBox {
                 Layout.fillWidth: true
-                text: Translation.tr("Hold Alt and press Tab to cycle windows; release Alt to switch. Type to search - releasing Alt then keeps the search open until Enter. Alt+1…9 picks a window, Home/End the first or last, Delete closes the selected one")
-                keys: ["Alt", "Tab"]
+                text: Translation.tr("Hold %1 and press Tab to cycle windows; release %1 to switch. Type to search - releasing %1 then keeps the search open until Enter. %1+1…9 picks a window, Home/End the first or last, Delete closes the selected one").arg(WindowSwitcher.modName)
+                keys: [WindowSwitcher.modName, "Tab"]
             }
 
             KeyboardShortcutBox {
                 Layout.fillWidth: true
                 visible: !WindowSwitcher.sameAppConflict
                 text: Translation.tr("The same, through the windows of the app you are in only")
-                keys: ["Alt", "`"]
+                keys: [WindowSwitcher.modName, "`"]
             }
 
             NoticeBox {
                 Layout.fillWidth: true
                 materialIcon: "keyboard_off"
-                text: Translation.tr("Alt+Tab is already bound in your Hyprland config, so the switcher stays off. Remove that bind to use it.")
+                text: Translation.tr("%1+Tab is already bound in your Hyprland config, so the switcher stays off. Remove that bind to use it.").arg(WindowSwitcher.modName)
                 visible: windowsRoot.switcher.enable && WindowSwitcher.conflict
             }
 
             NoticeBox {
                 Layout.fillWidth: true
                 materialIcon: "keyboard"
-                text: Translation.tr("The key above Tab already has an Alt bind in your Hyprland config, so switching between one app's windows is left off.")
+                text: Translation.tr("The key above Tab already has a %1 bind in your Hyprland config, so switching between one app's windows is left off.").arg(WindowSwitcher.modName)
                 visible: windowsRoot.switcher.enable && !WindowSwitcher.conflict && WindowSwitcher.sameAppConflict
             }
 
@@ -504,6 +504,25 @@ Item {
                 onCheckedChanged: windowsRoot.switcher.enable = checked
                 StyledToolTip {
                     text: Translation.tr("With the Dynamic Island on, the island becomes the switcher; otherwise a panel opens on the focused monitor")
+                }
+            }
+
+            // The key held while Tab cycles. The shell rebinds on the next Hyprland reload.
+            ContentSubsection {
+                title: Translation.tr("Hold key")
+                icon: "keyboard"
+                Layout.fillWidth: true
+                enabled: windowsRoot.switcher.enable
+                opacity: enabled ? 1 : 0.5
+                tooltip: Translation.tr("Takes effect after Hyprland reloads its config. A Super+Tab or Super+Shift+Tab bind of your own keeps the switcher off")
+
+                ConfigSelectionArray {
+                    currentValue: WindowSwitcher.mod
+                    onSelected: newValue => windowsRoot.switcher.modifier = newValue
+                    options: [
+                        { displayName: "Alt+Tab", icon: "keyboard_alt", value: "ALT" },
+                        { displayName: "Super+Tab", icon: "keyboard_command_key", value: "SUPER" }
+                    ]
                 }
             }
 

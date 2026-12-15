@@ -7138,6 +7138,9 @@ Singleton {
             // Alt+Tab. Drawn on the Dynamic Island when it is on, as a floating panel otherwise.
             property JsonObject windowSwitcher: JsonObject {
                 property bool enable: true
+                // The key held while Tab cycles: "ALT" (Alt+Tab) or "SUPER" (Super+Tab).
+                // Takes effect on the next Hyprland reload.
+                property string modifier: "ALT"
                 // Windows on every workspace (special ones included), or only those on screen.
                 property bool includeOtherWorkspaces: true
                 // Only the windows on the monitor Alt+Tab is pressed on.

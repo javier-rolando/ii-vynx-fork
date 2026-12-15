@@ -79,8 +79,8 @@ class KeyTests(unittest.TestCase):
     def test_search_keys_survive_bare_letter_unbinds(self):
         # Type-to-search unbinds bare letters, and hl.unbind reaches into every submap: Alt
         # held, they are spelled with Alt; Alt up, they are bound afresh as the typing submap opens.
-        self.assertIn('hl.bind("ALT + " .. k, function() __ii_alt_tab_key(k) end', self.service)
-        self.assertIn('hl.bind("ALT + SHIFT + " .. k', self.service)
+        self.assertIn('hl.bind("${root.mod} + " .. k, function() __ii_alt_tab_key(k) end', self.service)
+        self.assertIn('hl.bind("${root.mod} + SHIFT + " .. k', self.service)
         typing = self.service[self.service.index("function __ii_alt_tab_typing_keys()"):]
         typing = typing[:typing.index("\n  end\n")]
         self.assertIn('pcall(hl.unbind, k)', typing)
@@ -90,7 +90,7 @@ class KeyTests(unittest.TestCase):
 
     def test_digits_go_by_key_position(self):
         # AZERTY's 1 is Shift+&: the top row by keycode is the digits on every layout.
-        self.assertIn('hl.bind("ALT + code:" .. d[2], digit(d[1])', self.service)
+        self.assertIn('hl.bind("${root.mod} + code:" .. d[2], digit(d[1])', self.service)
         self.assertIn('if __ii_alt_tab_q > 0 or d == "0" then __ii_alt_tab_key(d) else g("Jump_" .. d) end', self.service)
         self.assertIn('readonly property string sameAppKey: "code:49"', self.service)
 
@@ -104,7 +104,7 @@ class KeyTests(unittest.TestCase):
         # leaving the submap inside the compositor either way.
         self.assertIn('hl.bind("Escape", escape,', define)
         self.assertIn('hl.bind("Escape", finish("Cancel"),', define)
-        self.assertNotIn('hl.bind("ALT + Q"', self.service)
+        self.assertNotIn('hl.bind("${root.mod} + Q"', self.service)
 
     def test_search_anywhere_never_takes_a_users_alt_letter(self):
         chunk = self.service[self.service.index("function searchChunk"):]
@@ -152,13 +152,13 @@ class KeyTests(unittest.TestCase):
         # hl.unbind("ALT + Tab") reaches into every submap.
         entry = self.service[self.service.index("function entryChunk"):]
         entry = entry[:entry.index("\n    }\n")]
-        self.assertIn('pcall(hl.unbind, "ALT + Tab")', entry)
+        self.assertIn('pcall(hl.unbind, "${root.mod} + Tab")', entry)
         self.assertIn('for _, m in ipairs({ "${S}", "${T}" }) do', entry)
         # Alt+` is never unbound when it is the user's.
         self.assertIn("if (!root.sameAppConflict)", entry)
 
     def test_submap_is_defined_once_per_config_generation(self):
-        self.assertIn("if __ii_alt_tab_v ~= 2 then", self.service)
+        self.assertIn('if __ii_alt_tab_v ~= "2-${root.mod}" then', self.service)
 
     def test_pure_logic_lives_where_the_tests_reach_it(self):
         self.assertIn('import "windowSwitcher/WindowSwitcherLogic.js" as Logic', self.service)

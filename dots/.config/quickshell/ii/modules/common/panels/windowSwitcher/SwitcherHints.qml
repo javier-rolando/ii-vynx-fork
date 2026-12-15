@@ -18,7 +18,7 @@ StyledText {
         if (WindowSwitcher.released)
             return [["Enter", Translation.tr("switch")], ["Tab", Translation.tr("next")], ["Esc", Translation.tr("cancel")]];
         if (WindowSwitcher.query.length > 0)
-            return [["Enter", Translation.tr("switch")], [Translation.tr("Let go of Alt"), Translation.tr("keep typing")],
+            return [["Enter", Translation.tr("switch")], [Translation.tr("Let go of %1").arg(WindowSwitcher.modName), Translation.tr("keep typing")],
                 ["Esc", Translation.tr("clear")]];
         return [["Tab", Translation.tr("next")], ["1–9", Translation.tr("pick")], ["Del", Translation.tr("close")],
             [Translation.tr("Type"), Translation.tr("search")]];

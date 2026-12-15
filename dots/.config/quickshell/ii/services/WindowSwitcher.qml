@@ -57,6 +57,12 @@ Singleton {
 
     readonly property var options: Config.options?.windowSwitcher ?? null
     readonly property bool enabled: Config.ready && root.options?.enable === true
+    /// The key held while Tab cycles, as Hyprland spells it: "ALT" or "SUPER".
+    readonly property string mod: String(root.options?.modifier ?? "ALT").toUpperCase() === "SUPER" ? "SUPER" : "ALT"
+    /// Its bit in `hyprctl binds` modmask (SHIFT is 1).
+    readonly property int modMask: root.mod === "SUPER" ? 64 : 8
+    /// How the UI names it.
+    readonly property string modName: root.mod === "SUPER" ? "Super" : "Alt"
     readonly property bool includeOtherWorkspaces: root.options?.includeOtherWorkspaces ?? true
     /// Only the windows on the monitor Alt+Tab was pressed on.
     readonly property bool currentMonitorOnly: root.options?.currentMonitorOnly ?? false
@@ -792,7 +798,7 @@ if s == "${root.submapName}" or s == "${root.typingSubmapName}" then hl.dispatch
 
     /// The Lua that types one search key from inside the hold submap.
     function searchKeyBind(key: string): string {
-        return `hl.bind("ALT + ${key}", function() __ii_alt_tab_key("${key}") end, { repeating = true })`;
+        return `hl.bind("${root.mod} + ${key}", function() __ii_alt_tab_key("${key}") end, { repeating = true })`;
     }
 
     /**
@@ -827,8 +833,8 @@ function __ii_alt_tab_g(n)
     for _, m in ipairs(out) do hl.dispatch(hl.dsp.global("quickshell:windowSwitcher" .. m)) end
   end, { timeout = 1, type = "oneshot" })
 end
-if __ii_alt_tab_v ~= 2 then
-  __ii_alt_tab_v = 2
+if __ii_alt_tab_v ~= "2-${root.mod}" then
+  __ii_alt_tab_v = "2-${root.mod}"
   __ii_alt_tab_q = 0
   local S, T = "${root.submapName}", "${root.typingSubmapName}"
   local function g(n) __ii_alt_tab_g(n) end
@@ -866,7 +872,7 @@ if __ii_alt_tab_v ~= 2 then
       hl.dispatch(hl.dsp.submap("reset")); g("Commit")
     end
   end
-  for _, k in ipairs({ "ALT_L", "ALT_R" }) do
+  for _, k in ipairs({ "${root.mod}_L", "${root.mod}_R" }) do
     hl.bind(k, release, { release = true, ignore_mods = true, transparent = true, non_consuming = true, description = "${root.bindTag}" })
   end
   local function common()
@@ -881,16 +887,16 @@ if __ii_alt_tab_v ~= 2 then
     hl.bind("End", function() g("End") end, { ignore_mods = true })
   end
   hl.define_submap(S, function()
-    for _, k in ipairs({ "ALT_L", "ALT_R" }) do hl.bind(k, release, { release = true, ignore_mods = true }) end
+    for _, k in ipairs({ "${root.mod}_L", "${root.mod}_R" }) do hl.bind(k, release, { release = true, ignore_mods = true }) end
     hl.bind("Escape", escape, { ignore_mods = true })
     common()
     for _, k in ipairs(letters) do
-      hl.bind("ALT + " .. k, function() __ii_alt_tab_key(k) end, { repeating = true })
-      hl.bind("ALT + SHIFT + " .. k, function() __ii_alt_tab_key(k) end, { repeating = true })
+      hl.bind("${root.mod} + " .. k, function() __ii_alt_tab_key(k) end, { repeating = true })
+      hl.bind("${root.mod} + SHIFT + " .. k, function() __ii_alt_tab_key(k) end, { repeating = true })
     end
     for _, d in ipairs(digits) do
-      hl.bind("ALT + code:" .. d[2], digit(d[1]), { repeating = true })
-      hl.bind("ALT + SHIFT + code:" .. d[2], digit(d[1]), { repeating = true })
+      hl.bind("${root.mod} + code:" .. d[2], digit(d[1]), { repeating = true })
+      hl.bind("${root.mod} + SHIFT + code:" .. d[2], digit(d[1]), { repeating = true })
     end
     hl.bind("catchall", function() end, { ignore_mods = true })
   end)
@@ -919,9 +925,9 @@ end`
         for (const key of root.searchKeys) {
             const owner = ownership[key] ?? "none";
             if (on && owner === "none") {
-                lines.push(`hl.bind("ALT + ${key}", function() hl.dispatch(hl.dsp.submap("${S}")); __ii_alt_tab_q = 0; __ii_alt_tab_key("${key}") end, { description = "${root.bindTag}" })`);
+                lines.push(`hl.bind("${root.mod} + ${key}", function() hl.dispatch(hl.dsp.submap("${S}")); __ii_alt_tab_q = 0; __ii_alt_tab_key("${key}") end, { description = "${root.bindTag}" })`);
             } else if (!on && owner === "ours") {
-                lines.push(`pcall(hl.unbind, "ALT + ${key}")`);
+                lines.push(`pcall(hl.unbind, "${root.mod} + ${key}")`);
                 lines.push(`hl.define_submap("${S}", function() ${root.searchKeyBind(key)} end)`);
             }
         }
@@ -936,7 +942,7 @@ end`
     function searchOwnership(binds: var): var {
         const owners = {};
         for (const bind of binds) {
-            if (String(bind.submap ?? "") !== "" || bind.modmask !== 8)
+            if (String(bind.submap ?? "") !== "" || bind.modmask !== root.modMask)
                 continue;
             const key = String(bind.key ?? "").toLowerCase();
             if (!root.searchKeys.includes(key))
@@ -958,29 +964,29 @@ end`
         const S = root.submapName;
         const T = root.typingSubmapName;
         const K = root.sameAppKey;
-        let chunk = `pcall(hl.unbind, "ALT + Tab") pcall(hl.unbind, "ALT + SHIFT + Tab")`;
+        let chunk = `pcall(hl.unbind, "${root.mod} + Tab") pcall(hl.unbind, "${root.mod} + SHIFT + Tab")`;
         if (!root.sameAppConflict)
-            chunk += ` pcall(hl.unbind, "ALT + ${K}") pcall(hl.unbind, "ALT + SHIFT + ${K}")`;
+            chunk += ` pcall(hl.unbind, "${root.mod} + ${K}") pcall(hl.unbind, "${root.mod} + SHIFT + ${K}")`;
         const enter = name => `function() hl.dispatch(hl.dsp.submap("${S}")); __ii_alt_tab_q = 0; __ii_alt_tab_g("${name}") end`;
         const inside = name => `function() __ii_alt_tab_g("${name}") end`;
         if (on) {
             chunk += `
-hl.bind("ALT + Tab", ${enter("Next")}, { description = "${root.bindDescription}" })
-hl.bind("ALT + SHIFT + Tab", ${enter("Prev")}, { description = "${root.bindDescriptionBack}" })
+hl.bind("${root.mod} + Tab", ${enter("Next")}, { description = "${root.bindDescription}" })
+hl.bind("${root.mod} + SHIFT + Tab", ${enter("Prev")}, { description = "${root.bindDescriptionBack}" })
 for _, m in ipairs({ "${S}", "${T}" }) do
   hl.define_submap(m, function()
-    hl.bind("ALT + Tab", ${inside("Next")}, { repeating = true })
-    hl.bind("ALT + SHIFT + Tab", ${inside("Prev")}, { repeating = true })
+    hl.bind("${root.mod} + Tab", ${inside("Next")}, { repeating = true })
+    hl.bind("${root.mod} + SHIFT + Tab", ${inside("Prev")}, { repeating = true })
   end)
 end`;
         }
         if (on && sameOn) {
             chunk += `
-hl.bind("ALT + ${K}", ${enter("SameNext")}, { description = "${root.bindDescriptionSame}" })
-hl.bind("ALT + SHIFT + ${K}", ${enter("SamePrev")}, { description = "${root.bindDescriptionSameBack}" })
+hl.bind("${root.mod} + ${K}", ${enter("SameNext")}, { description = "${root.bindDescriptionSame}" })
+hl.bind("${root.mod} + SHIFT + ${K}", ${enter("SamePrev")}, { description = "${root.bindDescriptionSameBack}" })
 hl.define_submap("${S}", function()
-  hl.bind("ALT + ${K}", ${inside("SameNext")}, { repeating = true })
-  hl.bind("ALT + SHIFT + ${K}", ${inside("SamePrev")}, { repeating = true })
+  hl.bind("${root.mod} + ${K}", ${inside("SameNext")}, { repeating = true })
+  hl.bind("${root.mod} + SHIFT + ${K}", ${inside("SamePrev")}, { repeating = true })
 end)`;
         }
         return chunk;
@@ -1004,8 +1010,8 @@ end)`;
         for (const bind of binds) {
             if (String(bind.submap ?? "") !== "" || !matches(bind))
                 continue;
-            // ALT is 8, SHIFT 1.
-            if (bind.modmask !== 8 && bind.modmask !== 9)
+            // ALT is 8, SUPER 64, SHIFT 1.
+            if (bind.modmask !== root.modMask && bind.modmask !== root.modMask + 1)
                 continue;
             if (!descriptions.includes(bind.description))
                 return "theirs";
