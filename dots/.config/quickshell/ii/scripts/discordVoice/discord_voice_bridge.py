@@ -29,8 +29,8 @@ COMPANION_READ_LIMIT = 512 * 1024
 OP_HANDSHAKE, OP_FRAME, OP_CLOSE, OP_PING, OP_PONG = range(5)
 
 
-def emit(kind: str, **data: Any) -> None:
-    print(json.dumps({"type": kind, **data}, separators=(",", ":")), flush=True)
+def emit(event_type: str, **data: Any) -> None:
+    print(json.dumps({"type": event_type, **data}, separators=(",", ":")), flush=True)
 
 
 class Bridge:
