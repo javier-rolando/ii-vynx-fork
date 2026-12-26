@@ -63,9 +63,10 @@ Singleton {
     readonly property int modMask: root.mod === "SUPER" ? 64 : 8
     /// How the UI names it.
     readonly property string modName: root.mod === "SUPER" ? "Super" : "Alt"
-    /// Its release keys for the Lua binds: by keysym, and by keycode (Alt 64/108, Super
-    /// 133/134) since some layouts send the release under a different keysym.
-    readonly property string releaseCodes: root.mod === "SUPER" ? `"code:133", "code:134"` : `"code:64", "code:108"`
+    /// Its release keys for the Lua binds: by keysym, and for Alt also by keycode (64/108)
+    /// since some layouts send the release under a different keysym. Super gets no keycode
+    /// binds: a root release bind on code:133/134 swallows the Super-tap overview toggle.
+    readonly property string releaseCodes: root.mod === "SUPER" ? "" : `"code:64", "code:108"`
     readonly property string releaseKeys: `"${root.mod}_L", "${root.mod}_R", ${root.releaseCodes}`
     readonly property bool includeOtherWorkspaces: root.options?.includeOtherWorkspaces ?? true
     /// Only the windows on the monitor Alt+Tab was pressed on.

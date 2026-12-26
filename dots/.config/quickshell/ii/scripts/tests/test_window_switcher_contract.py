@@ -71,7 +71,7 @@ class KeyTests(unittest.TestCase):
             r'hl\.bind\(k, release, \{ release = true, ignore_mods = true, transparent = true')
         # Keysyms and keycodes of the chosen hold key (Alt 64/108, Super 133/134).
         self.assertIn('ipairs({ ${root.releaseKeys} })', self.service)
-        self.assertIn('`"code:133", "code:134"` : `"code:64", "code:108"`', self.service)
+        self.assertIn('root.mod === "SUPER" ? "" : `"code:64", "code:108"`', self.service)
         self.assertIn('`"${root.mod}_L", "${root.mod}_R", ${root.releaseCodes}`', self.service)
         self.assertIn('non_consuming = true', self.service)
 
