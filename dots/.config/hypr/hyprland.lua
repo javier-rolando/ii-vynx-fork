@@ -15,6 +15,8 @@ end
 require("hyprland.execs")
 require("hyprland.general")
 require("hyprland.rules")
+-- Before the keybinds: it wraps hl.dsp.exec_cmd, which they capture when they are built.
+require("hyprland.homes")
 require("hyprland.keybinds")
 -- zscroll (lua:zscroll): before custom/ so general:layout can name it and custom binds win
 require("hyprland.layouts.zscroll")
