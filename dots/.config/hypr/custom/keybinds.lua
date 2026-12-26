@@ -54,6 +54,7 @@ for _, bind in ipairs({
 	"CTRL + SUPER + R",
 	"SUPER + Z",
 	"SUPER + SHIFT + E",
+	"SUPER + H", -- upstream: ii Vitals; here it is focus left (hjkl)
 }) do
 	hl.unbind(bind)
 end
