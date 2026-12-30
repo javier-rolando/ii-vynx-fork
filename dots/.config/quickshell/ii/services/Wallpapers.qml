@@ -343,7 +343,8 @@ Singleton {
             root.loadSortOptions();
             if (Config.options.background.useWallpaperEngine) {
                 if (Config.options.background.wallpaperEngineId) {
-                    root.apply(Config.options.background.wallpaperEngineId, Appearance.m3colors.darkmode);
+                    // Startup: restart Wallpaper Engine but keep the palette on disk.
+                    root.apply(Config.options.background.wallpaperEngineId, Appearance.m3colors.darkmode, true);
                 }
             } else if (root.isVideoFile(Config.options.background.wallpaperPath.toLowerCase())) {
                 root.apply(Config.options.background.wallpaperPath, Appearance.m3colors.darkmode);
@@ -433,7 +434,7 @@ Singleton {
         Quickshell.execDetached(args);
     }
 
-    function apply(path, darkMode = Appearance.m3colors.darkmode) {
+    function apply(path, darkMode = Appearance.m3colors.darkmode, relaunch = false) {
         if (!path || path.length === 0) return;
         const isNumericWpeId = /^\d+$/.test(path.trim());
         let optionsChanged = false;
@@ -467,7 +468,7 @@ Singleton {
             `PATH=${root.envBinPath}`, "bash", Directories.wallpaperSwitchScriptPath,
             "--mode", darkMode ? "dark" : "light", "--image", path,
             "--request-seq", String(requestSeq)
-        ]);
+        ].concat(relaunch ? ["--relaunch"] : []));
         root.changed();
     }
 

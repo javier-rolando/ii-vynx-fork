@@ -573,6 +573,18 @@ switch() {
             fi
 
             local wpe_screenshot="/tmp/wpe_screenshot.png"
+            # One color source per Wallpaper Engine wallpaper, kept across reboots.
+            # An animated wallpaper never shows the same frame twice, so taking a
+            # fresh screenshot on every launch gave a new palette each time.
+            # Delete the cached file to pick a new frame.
+            local wpe_color_dir="$CACHE_DIR/wpe_colors"
+            local wpe_color_source="$wpe_color_dir/$(basename "$imgpath").png"
+            local wpe_cached=0
+            if [[ -f "$wpe_color_source" ]]; then
+                wpe_cached=1
+                # /tmp/wpe_screenshot.png is also what the settings previews show.
+                cp -f "$wpe_color_source" "$wpe_screenshot" 2>/dev/null || true
+            fi
 
             if [[ "$noswitch_flag" == "1" || "$colors_only_flag" == "1" ]]; then
                 if [ -f "$wpe_screenshot" ]; then
@@ -659,8 +671,10 @@ switch() {
 
                 # Build options for current execution (including screenshot)
                 local wpe_opts=("${wpe_restore_opts[@]}")
-                rm -f "$wpe_screenshot"
-                wpe_opts+=(--screenshot "$wpe_screenshot")
+                if [[ $wpe_cached -eq 0 ]]; then
+                    rm -f "$wpe_screenshot"
+                    wpe_opts+=(--screenshot "$wpe_screenshot")
+                fi
 
                 # Launch linux-wallpaperengine
                 local wpe_args_str=""
@@ -690,6 +704,12 @@ done"
                     sleep 0.1
                 done
 
+                # --relaunch (shell startup): the colors on disk already come from
+                # this wallpaper's cached frame, so only bring the wallpaper back.
+                if [[ "$relaunch_flag" == "1" && $wpe_cached -eq 1 ]]; then
+                    exit 0
+                fi
+
                 if [ -f "$wpe_screenshot" ]; then
                     matugen_args+=(image "$wpe_screenshot")
                     generate_colors_material_args=(--path "$wpe_screenshot")
@@ -714,6 +734,24 @@ done"
                     else
                         exit 1
                     fi
+                fi
+            fi
+
+            # Keep whichever image the colors came from (screenshot or workshop
+            # preview, when the screenshot is not written in time) as this
+            # wallpaper's color source, so the next runs reuse it. Not the
+            # default wallpaper: that is no source for this one.
+            local wpe_used_img="${generate_colors_material_args[1]:-}"
+            if [[ $wpe_cached -eq 0 && -f "$wpe_used_img" && "$wpe_used_img" != */default_wallpaper.png ]]; then
+                mkdir -p "$wpe_color_dir"
+                if [[ "$wpe_used_img" == *.png ]]; then
+                    cp -f "$wpe_used_img" "$wpe_color_source"
+                else
+                    # The cache is always .png: convert the workshop preview.jpg.
+                    ffmpeg -y -loglevel error -i "$wpe_used_img" "$wpe_color_source"
+                fi
+                if [[ "$wpe_used_img" != "$wpe_screenshot" && -f "$wpe_color_source" ]]; then
+                    cp -f "$wpe_color_source" "$wpe_screenshot" 2>/dev/null
                 fi
             fi
         else
@@ -1064,6 +1102,7 @@ main() {
     colors_only_flag=""
     lightmode_flag=""
     refresh_frame_flag=""
+    relaunch_flag=""
 
     while [[ $# -gt 0 ]]; do
         case "$1" in
@@ -1111,6 +1150,12 @@ main() {
                 # Use with --noswitch: re-extract the current video's color frame
                 # and regenerate colors, leaving the running video alone.
                 refresh_frame_flag="1"
+                shift
+                ;;
+            --relaunch)
+                # With --image <Wallpaper Engine id>: restart the wallpaper and only
+                # regenerate colors when it has no cached color frame yet.
+                relaunch_flag="1"
                 shift
                 ;;
             --noswitch)
