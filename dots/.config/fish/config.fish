@@ -92,6 +92,8 @@ if status is-interactive
     alias nrt "sudo nixos-rebuild test --flake ~/nixos-config#nixos"
     alias nrb "sudo nixos-rebuild build --flake ~/nixos-config#nixos"
 
+    alias gow "env LSFGVK_ENV=1 LSFGVK_MULTIPLIER=2 LSFGVK_FLOW_SCALE=0.75 rpcs3"
+
     # function fish_prompt
     #   set_color cyan; echo (pwd)
     #   set_color green; echo '> '
