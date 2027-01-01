@@ -88,10 +88,6 @@ if status is-interactive
 
     alias specials "hyprctl -j workspaces | jq '.[] | select(.name | startswith(\"special\"))'"
 
-    alias nrs "sudo nixos-rebuild switch --flake ~/nixos-config#nixos"
-    alias nrt "sudo nixos-rebuild test --flake ~/nixos-config#nixos"
-    alias nrb "sudo nixos-rebuild build --flake ~/nixos-config#nixos"
-
     alias gow "env LSFGVK_ENV=1 LSFGVK_MULTIPLIER=2 LSFGVK_FLOW_SCALE=0.75 rpcs3"
 
     # Temporarily open/close a TCP port in the NixOS firewall (IPv4, default 8000)
