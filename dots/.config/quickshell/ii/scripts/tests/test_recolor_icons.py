@@ -52,6 +52,28 @@ class RecolorToneTests(unittest.TestCase):
             self.assertAlmostEqual(tone_at(img, (8, 32)), recolor.ToneMap.PLATE_TONE, delta=3)
             self.assertGreater(tone_at(img, (32, 32)), 70)
 
+    def test_sizes_of_one_icon_follow_the_largest(self):
+        # Half light, half dark around the same median: a few pixels decide the flip
+        weight = np.ones(100)
+        lead = recolor.analyze_tones(np.array([65.0] * 60 + [85.0] * 40), weight, 0.7)
+        small = np.array([65.0] * 60 + [30.0] * 40)
+        self.assertNotEqual(recolor.analyze_tones(small, weight, 0.7).invert, lead.invert)
+        self.assertEqual(recolor.analyze_tones(small, weight, 0.7, lead).invert, lead.invert)
+
+    def test_size_drawn_in_other_tones_keeps_its_own_decision(self):
+        weight = np.ones(100)
+        lead = recolor.analyze_tones(np.array([95.0] * 70 + [10.0] * 30), weight, 0.7)
+        dark = np.array([10.0] * 70 + [95.0] * 30)
+        self.assertTrue(lead.invert)
+        self.assertFalse(recolor.analyze_tones(dark, weight, 0.7, lead).invert)
+
+    def test_leads_are_the_largest_size(self):
+        tasks = [(f"/src/{d}/a.svg", f"/home/u9999/T/{d}/a.svg", True)
+                 for d in ("16x16/apps", "64x64/apps", "32x32/apps")]
+        out = recolor.assign_leads(tasks + [("/src/x.svg", "/T/x.svg", False)])
+        self.assertEqual(out[0][0], "/src/64x64/apps/a.svg")
+        self.assertEqual([t[3] for t in out], [None] + ["/src/64x64/apps/a.svg"] * 2 + [None])
+
     def test_bare_glyph_comes_out_light(self):
         from PIL import Image, ImageDraw
         img = Image.new("RGBA", (64, 64), (0, 0, 0, 0))

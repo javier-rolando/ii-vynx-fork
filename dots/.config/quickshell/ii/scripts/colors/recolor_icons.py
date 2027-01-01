@@ -50,7 +50,7 @@ FORCE = "--force" in sys.argv
 BASE_OVERRIDE = sys.argv[sys.argv.index("--base") + 1] if "--base" in sys.argv[:-1] else ""
 
 # Bump when the colour mapping changes so an unchanged scheme still regenerates once.
-ALGORITHM_VERSION = 2
+ALGORITHM_VERSION = 3
 # Bump when what the analysis cache stores (ToneMaps measured off the base icons) changes.
 ANALYSIS_VERSION = 1
 
@@ -286,6 +286,11 @@ class ToneMap:
         self.ys = list(ys)
         self.anchor = anchor  # the (post-flip) source tone of the plate
 
+    @property
+    def median(self):
+        """The source tone the classification was made around."""
+        return 100.0 - self.xs[1] if self.invert else self.xs[1]
+
     def to_json(self):
         return [self.kind, self.invert, [float(x) for x in self.xs], [float(y) for y in self.ys],
                 None if self.anchor is None else float(self.anchor)]
@@ -321,9 +326,16 @@ def _weighted_quantile(values, weights, q):
     return float(np.interp(q * cw[-1], cw, v))
 
 
-def analyze_tones(tone, weight, coverage):
+# How far apart (L*) two sizes of an icon may be and still count as the same drawing.
+SAME_DRAWING_TONE = 12.0
+
+
+def analyze_tones(tone, weight, coverage, lead=None):
     """Classify an icon from its visible pixels and build its ToneMap.
-    tone/weight: L* and alpha of the visible pixels; coverage: alpha-weighted canvas share."""
+    tone/weight: L* and alpha of the visible pixels; coverage: alpha-weighted canvas share.
+    lead: the ToneMap of the same icon at its largest size. Plate/glyph and the flip are
+    close calls for some icons, and a few pixels would decide them differently per size, so
+    the lead's decision is followed unless this size is drawn in clearly different tones."""
     if tone.size < 4 or weight.sum() <= 0:
         return ToneMap("glyph", False, (0, 100), (ToneMap.GLYPH_TONE - 30, ToneMap.GLYPH_TONE + 15))
 
@@ -340,6 +352,9 @@ def analyze_tones(tone, weight, coverage):
             invert = np.average(tone[content], weights=weight[content]) < median
     else:
         invert = median < 50
+
+    if lead is not None and lead.kind != "keep" and abs(median - lead.median) <= SAME_DRAWING_TONE:
+        plate, invert = lead.kind == "plate", lead.invert
 
     t = 100.0 - tone if invert else tone
     ref = 100.0 - median if invert else median
@@ -359,7 +374,7 @@ def analyze_tones(tone, weight, coverage):
     return ToneMap("plate" if plate else "glyph", bool(invert), xs, ys, ref if plate else None)
 
 
-def analyze_image(img):
+def analyze_image(img, lead=None):
     """ToneMap for a PIL image (an app icon), measured on a 64 px copy."""
     from PIL import Image
     small = img.convert("RGBA")
@@ -370,7 +385,7 @@ def analyze_image(img):
     alpha = arr[..., 3] / 255.0
     visible = alpha > 0.05
     tone, _ = lab_tone_chroma(arr[..., :3][visible])
-    return analyze_tones(tone, alpha[visible], alpha.sum() / alpha.size)
+    return analyze_tones(tone, alpha[visible], alpha.sum() / alpha.size, lead)
 
 
 def render_svg(path_or_bytes, size=64):
@@ -484,18 +499,18 @@ def _map_color(rgb, tone_map, palette, shadow=False):
     return "#%02x%02x%02x" % (r, g, b)
 
 
-def svg_tone_map(svg_bytes_or_path, content, contextual):
+def svg_tone_map(svg_bytes_or_path, content, contextual, lead=None):
     """ToneMap for an SVG: measured on a render, else on its declared colours."""
     if not contextual:
         return ToneMap()
     img = render_svg(svg_bytes_or_path)
     if img is not None:
-        return analyze_image(img)
+        return analyze_image(img, lead)
     colors = [c for c in (_parse_color(m.group('val')) for m in _PAINT_RE.finditer(content)) if c]
     if not colors:
         return ToneMap("glyph", True, (0, 100), (ToneMap.GLYPH_TONE - 30, ToneMap.GLYPH_TONE + 15))
     tone, _ = lab_tone_chroma(np.array([c[:3] for c in colors], dtype=np.float64))
-    return analyze_tones(tone, np.ones_like(tone), 0.5)
+    return analyze_tones(tone, np.ones_like(tone), 0.5, lead)
 
 
 def recolor_svg(content, tone_map, palette, contextual=False):
@@ -578,7 +593,7 @@ def recolor_embedded_images(svg_content, palette, contextual, maps=None):
     return DATA_IMAGE_RE.sub(repl, svg_content)
 
 
-def recolor_svg_file(source, palette, contextual, analysis=None):
+def recolor_svg_file(source, palette, contextual, analysis=None, lead=None):
     """Recolored SVG text for the file at `source`.
     `analysis` is the icon's measurements ({"svg": ToneMap|None, "img": [ToneMap]}), reused
     when present and filled in when not: none of it depends on the palette."""
@@ -590,7 +605,7 @@ def recolor_svg_file(source, palette, contextual, analysis=None):
         # A wrapper around an embedded PNG (macOS-style packs) has no vector paint to map;
         # its image is measured on its own below, so skip rendering the whole thing.
         has_paint = any(_parse_color(m.group('val')) for m in _PAINT_RE.finditer(content))
-        tone_map = svg_tone_map(source, content, contextual and has_paint)
+        tone_map = svg_tone_map(source, content, contextual and has_paint, lead)
         if analysis is not None:
             analysis["svg"] = tone_map
     new_content = recolor_svg(content, tone_map, palette, contextual)
@@ -616,12 +631,14 @@ def _stat_tag(path):
         return ""
 
 
-def analysis_key(path):
-    """Cache key of a base icon: its path plus what changes when the file does."""
+def analysis_key(path, lead=None):
+    """Cache key of a base icon: its path plus what changes when the file does, or when the
+    larger size it follows (`lead`) does."""
     tag = _stat_tag(path)
     if not tag:
         raise OSError(path)
-    return f"{path}|{tag}"
+    key = f"{path}|{tag}"
+    return f"{key}|{lead}|{_stat_tag(lead)}" if lead else key
 
 
 def _analysis_from_json(data):
@@ -676,6 +693,50 @@ def _scavenged_job(kind, item, palette, target):
     return len(recolor_raster_icons([item], palette, target))
 
 
+_LEAD_MAPS = {}
+
+
+def lead_tone_map(path):
+    """ToneMap of an icon's largest size, measured once per worker. None when it has none."""
+    if path not in _LEAD_MAPS:
+        tone_map = None
+        try:
+            if path.endswith(".svg"):
+                with open(path, 'r', errors='ignore') as f:
+                    content = f.read()
+                if any(_parse_color(m.group('val')) for m in _PAINT_RE.finditer(content)):
+                    tone_map = svg_tone_map(path, content, True)
+            else:
+                from PIL import Image
+                with Image.open(path) as img:
+                    tone_map = analyze_image(img)
+        except Exception:
+            pass
+        _LEAD_MAPS[path] = tone_map
+    return _LEAD_MAPS[path]
+
+
+def assign_leads(tasks):
+    """Order (src, dst, contextual) tasks so the sizes of an app icon sit together, and add
+    to each the path of its largest size (None for that one and for non-app icons)."""
+    groups = {}
+    rest = []
+    for task in tasks:
+        if task[2]:
+            stem = os.path.splitext(os.path.basename(task[1]))[0]
+            groups.setdefault(stem, []).append(task)
+        else:
+            rest.append(task + (None,))
+    out = []
+    for group in groups.values():
+        # Ranked on the folders inside the theme: digits elsewhere in the path are not sizes
+        group.sort(key=lambda t: (-_size_rank("/".join(t[1].split(os.sep)[-3:-1])), t[1]))
+        lead = group[0][0]
+        out.append(group[0] + (None,))
+        out.extend(task + (lead,) for task in group[1:])
+    return out + rest
+
+
 def process_batch(batch):
     return [process_file(task) for task in batch]
 
@@ -684,18 +745,21 @@ def process_file(args):
     """Recolor one base icon. Returns (ok, cache key, analysis JSON) — the key is None for
     icons that are not measured (only contextual app art is)."""
     src_file, dst_file, contextual, cached = args[:4]
-    palette = args[4] if len(args) > 4 else _WORKER_PALETTE
+    palette = args[4] if len(args) > 4 and args[4] is not None else _WORKER_PALETTE
+    lead_path = args[5] if len(args) > 5 else None
+    # A cached measurement already followed its lead
+    lead = lead_tone_map(lead_path) if lead_path and not cached else None
     key = None
     analysis = None
     if contextual:
         try:
-            key = analysis_key(src_file)
+            key = analysis_key(src_file, lead_path)
             analysis = _analysis_from_json(cached) if cached else {"svg": None, "img": []}
         except Exception:
             key = None
     try:
         if src_file.endswith(".svg"):
-            new_content = recolor_svg_file(src_file, palette, contextual, analysis)
+            new_content = recolor_svg_file(src_file, palette, contextual, analysis, lead)
             with open(dst_file, 'w') as f:
                 f.write(new_content)
         elif src_file.endswith(".png"):
@@ -708,7 +772,7 @@ def process_file(args):
                 elif analysis is not None and analysis["img"]:
                     tone_map = analysis["img"][0]
                 else:
-                    tone_map = analyze_image(img)
+                    tone_map = analyze_image(img, lead)
                     if analysis is not None:
                         analysis["img"] = [tone_map]
                 recolor_raster_image(img, tone_map, palette).save(dst_file, "PNG")
@@ -1446,8 +1510,15 @@ def _generate_locked(token):
     # the palette, so it is cached across runs keyed by the file; a wallpaper change then only
     # pays for the colour mapping itself.
     analysis_cache = load_analysis_cache()
-    tasks = [(src, dst, ctx, analysis_cache.get(f"{src}|{_stat_tag(src)}") if ctx else None)
-             for src, dst, ctx in tasks]
+
+    def cached_analysis(src, lead):
+        try:
+            return analysis_cache.get(analysis_key(src, lead))
+        except OSError:
+            return None
+
+    tasks = [(src, dst, ctx, cached_analysis(src, lead) if ctx else None, None, lead)
+             for src, dst, ctx, lead in assign_leads(tasks)]
     hits = sum(1 for t in tasks if t[3])
     print(f"[Phase 1] Processing {len(tasks)} base theme icons from {len(processed_folders)} folders "
           f"({hits} measurements cached, {MAX_WORKERS} workers)...")
