@@ -59,6 +59,8 @@ Singleton {
             "org.gnome.texteditor": "org.gnome.TextEditor",
             "org.kde.kdeconnect.app": "kdeconnect",
             "opentabletdriver.ux": "otd",
+            "epicgameslauncher": "epic-games",
+            "epic-games-launcher": "epic-games",
             "chrome-chat.openai.com__-default": Config.options?.appearance.icons.enableThemed
                 ? "vynx-dock-chatgpt" : Quickshell.shellPath("assets/dock/ChatGPT.svg"),
             "chrome-gemini.google.com__app-default": Config.options?.appearance.icons.enableThemed
@@ -414,6 +416,10 @@ Singleton {
      */
     function entryIcon(entry) {
         const icon = String(entry?.icon ?? "");
+        // Same replacements as guessIcon, so search matches the dock
+        const substitute = substitutions[icon] ?? substitutions[icon.toLowerCase()];
+        if (substitute && iconExists(substitute))
+            return substitute;
         if (!icon.startsWith("/") || !Config.options.appearance.icons.enableThemed)
             return icon;
         const id = String(entry.id ?? "").replace(/\.desktop$/, "");
