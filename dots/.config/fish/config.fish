@@ -94,6 +94,25 @@ if status is-interactive
 
     alias gow "env LSFGVK_ENV=1 LSFGVK_MULTIPLIER=2 LSFGVK_FLOW_SCALE=0.75 rpcs3"
 
+    # Temporarily open/close a TCP port in the NixOS firewall (IPv4, default 8000)
+    function fwport -a action port -d "Open/close a TCP port in the firewall"
+        test -n "$port"; or set port 8000
+        set -l rule nixos-fw -p tcp --dport $port -j nixos-fw-accept
+
+        switch "$action"
+            case open
+                # -C checks whether the rule already exists, to avoid duplicates
+                sudo iptables -C $rule 2>/dev/null; or sudo iptables -I $rule
+                and echo "Puerto $port abierto"
+            case close
+                sudo iptables -D $rule
+                and echo "Puerto $port cerrado"
+            case '*'
+                echo "Uso: fwport open|close [puerto]"
+                return 1
+        end
+    end
+
     # function fish_prompt
     #   set_color cyan; echo (pwd)
     #   set_color green; echo '> '
